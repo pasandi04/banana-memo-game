@@ -306,7 +306,7 @@ app.post("/save-score", authMiddleware, async (req, res) => {
 // ============================================
 // GET /leaderboard - TOP 5 HIGHEST SCORES
 // ============================================
-// Fetches top 5 scores, sorted by score descending
+// Fetches top 5 scores, sorted by score descending order 
 // Populates username from User model for display
 app.get("/leaderboard", async (req, res) => {
   try {
@@ -330,7 +330,7 @@ app.get("/leaderboard", async (req, res) => {
 });
 
 // ============================================
-// START SERVER
+// START SERVER  
 // ============================================
 app.listen(PORT, () => {
   console.log(`🍌 Banana Memory Game server running at http://localhost:${PORT}`);
