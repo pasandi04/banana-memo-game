@@ -151,6 +151,8 @@ const loginForm = document.getElementById("login-form");
 const signupForm = document.getElementById("signup-form");
 const showLoginBtn = document.getElementById("show-login");
 const showSignupBtn = document.getElementById("show-signup");
+const forgotPasswordBtn = document.getElementById("forgot-password-btn");
+const forgotPasswordMsg = document.getElementById("forgot-password-msg");
 const authError = document.getElementById("auth-error");
 const signupError = document.getElementById("signup-error");
 const welcomeUsername = document.getElementById("welcome-username");
@@ -218,6 +220,10 @@ function showLoginForm() {
   showSignupBtn.classList.remove("active");
   authError.textContent = "";
   signupError.textContent = "";
+  if (forgotPasswordMsg) {
+    forgotPasswordMsg.textContent = "";
+    forgotPasswordMsg.classList.remove("error-text");
+  }
 }
 
 function showSignupForm() {
@@ -227,6 +233,16 @@ function showSignupForm() {
   showSignupBtn.classList.add("active");
   authError.textContent = "";
   signupError.textContent = "";
+  if (forgotPasswordMsg) {
+    forgotPasswordMsg.textContent = "";
+    forgotPasswordMsg.classList.remove("error-text");
+  }
+}
+
+function setForgotPasswordMessage(message, isError = false) {
+  if (!forgotPasswordMsg) return;
+  forgotPasswordMsg.textContent = message;
+  forgotPasswordMsg.classList.toggle("error-text", isError);
 }
 
 async function handleLogin(e) {
@@ -255,6 +271,36 @@ async function handleLogin(e) {
     if (musicOn) playAmbience();
   } catch (err) {
     authError.textContent = "Network error. Please try again.";
+  }
+}
+
+async function handleForgotPasswordRequest() {
+  const emailInput = document.getElementById("login-email");
+  const email = emailInput ? emailInput.value.trim() : "";
+
+  if (!email) {
+    setForgotPasswordMessage("Enter your account email first.", true);
+    return;
+  }
+
+  setForgotPasswordMessage("Sending reset link...");
+
+  try {
+    const res = await fetch(`${API_URL}/password-reset/request`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email })
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      setForgotPasswordMessage(data.error || "Unable to send reset link right now.", true);
+      return;
+    }
+
+    setForgotPasswordMessage(data.message || "If an account exists for that email, a reset link has been sent.");
+  } catch (err) {
+    setForgotPasswordMessage("Network error. Please try again.", true);
   }
 }
 
@@ -596,6 +642,7 @@ showLoginBtn?.addEventListener("click", showLoginForm);
 showSignupBtn?.addEventListener("click", showSignupForm);
 loginForm?.addEventListener("submit", handleLogin);
 signupForm?.addEventListener("submit", handleSignup);
+forgotPasswordBtn?.addEventListener("click", handleForgotPasswordRequest);
 logoutBtn?.addEventListener("click", handleLogout);
 
 levelCards?.forEach((card) => {
