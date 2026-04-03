@@ -2,7 +2,7 @@ const bcrypt = require("bcryptjs");
 const crypto = require("crypto");
 const { Resend } = require("resend");
 
-const RESET_TOKEN_TTL_MS = 60 * 60 * 1000; // only 1 hour
+const RESET_TOKEN_TTL_MS = 60 * 60 * 1000; // 1 hour
 const RESET_REQUEST_GENERIC_MESSAGE =
   "If an account exists for that email, a password reset link has been sent.";
 

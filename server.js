@@ -10,9 +10,17 @@ const cors = require("cors");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const fetch = require("node-fetch");
+const {
+  passwordResetSchemaFields,
+  registerPasswordResetRoutes,
+} = require("./password-reset-routes");
+require("dotenv").config();
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const MONGODB_URI =
+  process.env.MONGODB_URI;
+const APP_BASE_URL = process.env.APP_BASE_URL;
 
 // ============================================
 // MIDDLEWARE
@@ -24,12 +32,13 @@ app.use(express.static("public"));  // Serve static files from public folder
 // ============================================
 // JWT SECRET (used to sign and verify tokens)
 // ============================================
-const JWT_SECRET = "0123456789";
+const JWT_SECRET = process.env.JWT_SECRET;
 
 // ============================================
 // MONGODB CONNECTION
 // ============================================
-mongoose.connect("mongodb+srv://pasandiayodya04_db_user:vJ98bweMo6P4D8cK@banana.y0kxiud.mongodb.net/?appName=banana")
+mongoose
+  .connect(MONGODB_URI)
   .then(() => console.log("✅ MongoDB connected successfully"))
   .catch((err) => console.error("❌ MongoDB connection error:", err));
 
@@ -58,6 +67,8 @@ const userSchema = new mongoose.Schema({
     minlength: 6
     // Note: We store the HASHED password, never plain text!
   },
+  // Password-reset fields are defined in password-reset-routes.js
+  ...passwordResetSchemaFields,
   createdAt: {
     type: Date,
     default: Date.now
@@ -102,7 +113,7 @@ const Score = mongoose.model("Score", scoreSchema);
 // If invalid: returns 401 Unauthorized
 function authMiddleware(req, res, next) {
   const authHeader = req.headers.authorization;
-  
+
   // Format: "Bearer <token>"
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
     return res.status(401).json({ error: "No token provided. Please log in." });
@@ -118,6 +129,12 @@ function authMiddleware(req, res, next) {
   } catch (err) {
     return res.status(401).json({ error: "Invalid or expired token. Please log in again." });
   }
+}
+
+function normalizeEmail(email) {
+  return String(email || "")
+    .trim()
+    .toLowerCase();
 }
 
 // ============================================
@@ -172,6 +189,7 @@ app.get("/puzzle", async (req, res) => {
 app.post("/signup", async (req, res) => {
   try {
     const { username, email, password } = req.body;
+    const normalizedEmail = normalizeEmail(email);
 
     if (!username || !email || !password) {
       return res.status(400).json({ error: "Username, email, and password are required" });
@@ -183,13 +201,14 @@ app.post("/signup", async (req, res) => {
 
     // Check if user already exists
     const existingUser = await User.findOne({
-      $or: [{ email }, { username }]
+      $or: [{ email: normalizedEmail }, { username }],
     });
 
     if (existingUser) {
       return res.status(400).json({
-        error: existingUser.email === email
-          ? "Email already registered"
+        error:
+          existingUser.email === normalizedEmail
+            ? "Email already registered"
           : "Username already taken"
       });
     }
@@ -201,8 +220,8 @@ app.post("/signup", async (req, res) => {
 
     const user = new User({
       username,
-      email,
-      password: hashedPassword
+      email: normalizedEmail,
+      password: hashedPassword,
     });
 
     await user.save();
@@ -234,13 +253,14 @@ app.post("/signup", async (req, res) => {
 app.post("/login", async (req, res) => {
   try {
     const { email, password } = req.body;
+    const normalizedEmail = normalizeEmail(email);
 
-    if (!email || !password) {
+    if (!normalizedEmail || !password) {
       return res.status(400).json({ error: "Email and password are required" });
     }
 
     // Find user by email
-    const user = await User.findOne({ email: email.toLowerCase().trim() });
+    const user = await User.findOne({ email: normalizedEmail });
 
     if (!user) {
       return res.status(401).json({ error: "Invalid email or password" });
@@ -269,6 +289,19 @@ app.post("/login", async (req, res) => {
     console.error("Login error:", error);
     res.status(500).json({ error: "Server error during login" });
   }
+});
+
+// ============================================
+// PASSWORD RESET MODULE (isolated feature)
+// ============================================
+registerPasswordResetRoutes({
+  app,
+  User,
+  normalizeEmail,
+  appBaseUrl: APP_BASE_URL,
+  resendApiKey: process.env.RESEND_API_KEY,
+  resendFromEmail: process.env.RESEND_FROM_EMAIL,
+  resendFromName: process.env.RESEND_FROM_NAME,
 });
 
 // ============================================
